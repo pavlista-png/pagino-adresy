@@ -1,0 +1,17 @@
+<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zkouška adres</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:520px;margin:48px auto;padding:0 20px;color:#1c1c1c}label{display:block;margin:16px 0 4px;font-weight:600}
+input,select{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border:1px solid #999;border-radius:8px;background:#fff;color:inherit}pre{background:#f3f4f6;padding:14px;border-radius:8px;white-space:pre-wrap;font-size:13px;margin-top:28px}</style>
+<h1>Doručovací údaje</h1>
+<form onsubmit="return false"><label for="e">E-mail</label><input id="e" type="email">
+<label for="t">Telefon</label><input id="t" type="tel">
+<label for="s">Ulice a číslo</label><input id="s">
+<label for="c">Město</label><input id="c"><label for="z">PSČ</label><input id="z" inputmode="numeric">
+<label for="k">Země</label><select id="k"><option value="CZ">Česko</option><option value="SK">Slovensko</option></select></form>
+<pre id="o">Výsledek kontroly se ukáže tady.</pre>
+<script src="/adresy.js"></script>
+<script>
+const show=r=>{document.getElementById('o').textContent=JSON.stringify(r,null,2)};
+Adresy.attach({street:'#s',city:'#c',zip:'#z',country:'#k',onResult:show});
+Adresy.email('#e',{onResult:show});Adresy.phone('#t',{country:'#k',onResult:show});
+</script></html>

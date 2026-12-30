@@ -1,0 +1,20 @@
+{
+  "name": "adresy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "import": "node src/import.js",
+    "sandbox": "node src/import.js test/data --out data/adresy.db --min 0 && SANDBOX=1 node src/server.js",
+    "check": "node src/check.js",
+    "sample": "node src/import.js test/data --out data/adresy.db --min 0",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "libphonenumber-js": "^1.13.19"
+  }
+}
