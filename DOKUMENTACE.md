@@ -7,16 +7,18 @@ Vlastní náhrada Foxentry pro pagino.cz. Našeptává adresy v košíku, ověř
 | Část | Stav |
 |---|---|
 | Vyhledávání a ověřování adres | hotové, ověřené na skutečných datech (3 024 881 adres k 30. 11. 2026) |
-| Kontrola e-mailu a telefonu | hotová, automaticky otestovaná; dotaz do DNS zatím jen s náhradními odpověďmi |
-| Skript do formuláře | hotový, otestovaný v Chromiu na zkušební stránce |
-| Import dat z ČÚZK | ověřený na skutečném souboru; automatické stažení **zatím nevyzkoušené** |
-| Nasazení a měsíční obnova (`deploy.sh`) | napsané a projeté nanečisto, **v Google Cloudu zatím nespuštěné** |
-| Skutečný košík na pagino.cz | **zatím nevyzkoušený** |
-| Slovenské adresy | hotové |
+| Kontrola e-mailu a telefonu | hotová, ověřená v sandboxu včetně dotazů do DNS |
+| Skript do formuláře | hotový, otestovaný v Chromiu na zkušební stránce, česky i slovensky |
+| Slovenské adresy | hotové, 1 745 963 adres (srpen 2026); vynecháno 449 adres bez PSČ |
+| Sandbox na Cloud Run | běží od 30. 12. 2026, projekt `pagino-adresy`, odpověď kolem 0,06–0,1 s |
+| Stahování dat a měsíční obnova | nastavené a ručně vyzkoušené 30. 12. 2026 |
+| Upozornění na útratu | 100 Kč měsíčně, e-mail při 50 % a 100 %; službu nevypíná |
+| Ostrá služba `adresy` | **zatím nenasazená** |
+| Prostředník a košík na pagino.cz | **zatím nenasazené**, prostředník ověřený na zkušebním serveru |
 
 ### Přesnost na skutečných datech
 
-Zkouška na 1 292 náhodných adresách, u nichž se vstup záměrně pokazil. „Nalezeno“ znamená, že služba správnou adresu potvrdila, opravila na ni, nebo ji nabídla.
+Zkouška na 1 292 náhodných českých adresách, u nichž se vstup záměrně pokazil. „Nalezeno“ znamená, že služba správnou adresu potvrdila, opravila na ni, nebo ji nabídla.
 
 | Úprava vstupu | Nalezeno |
 |---|---|
@@ -360,8 +362,7 @@ Víc termínů je záloha pro případ, že data vyjdou později nebo stahován�
 
 ## 12. Než to půjde do ostrého provozu
 
-1. Nasadit sandbox: `./deploy.sh sandbox`.
-2. Jednou ručně spustit obnovu a ověřit v `/health`, že proběhla.
-3. Vyzkoušet aspoň 50 skutečných adres z objednávek, včetně vesnic bez ulic, a několik firemních e-mailů.
-4. Vložit skript do testovací verze košíku a projít objednávku na počítači i mobilu. Doplnit zdroj dat a zásady ochrany osobních údajů.
-5. Nasadit ostrou verzi a první týden sledovat podíl stavů `not_found` a `unknown_number`.
+1. Vyzkoušet aspoň 50 skutečných adres z objednávek, včetně vesnic bez ulic, a několik firemních e-mailů.
+2. Nasadit ostrou službu (`./deploy.sh prod`), prostředníka a jeho klíč.
+3. Vložit skript do testovací verze košíku a projít objednávku na počítači i mobilu. Doplnit zdroj dat a zásady ochrany osobních údajů.
+4. Pustit ho naostro a první týden sledovat podíl stavů `not_found` a `unknown_number`.
