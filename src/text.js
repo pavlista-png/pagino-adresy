@@ -5,17 +5,25 @@ const EXPAND = {
   ing: 'inzenyra', arm: 'armady', cs: 'ceskoslovenske', p: 'pod', n: 'nad',
 };
 // Zkratky, které lidé píšou i bez tečky.
+const SK = { nam: 'namestie', tr: 'trieda', nabr: 'nabrezie', cs: 'ceskoslovenskej', csl: 'ceskoslovenskej' };
 const ALIAS = { cs: 'ceskoslovenske', csl: 'ceskoslovenske', kpt: 'kapitana', mjr: 'majora', plk: 'plukovnika', sv: 'svateho', dr: 'doktora' };
 export const fold = (s) =>
   String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export const words = (s) => fold(s).split(/[^a-z0-9]+/).filter(Boolean);
 
-// Slova z názvu v datech: zkratky rozepsat (jen když za nimi byla tečka).
-export const dataWords = (s) =>
-  words(fold(s).replace(/([a-z]+)\./g, (m, w) => (EXPAND[w] ?? w) + ' ')).map((w) => ALIAS[w] ?? w);
+const expand = (w, sk) => (sk && SK[w]) || (EXPAND[w] ?? w);
+const alias = (w, sk) => (ALIAS[w] ? (sk && SK[w]) || ALIAS[w] : w);
+const STREET = new Set(['ulice', 'ulica', 'ul']);
 
-export function parseQuery(input) {
+// Slova z názvu v datech: zkratky rozepsat (jen když za nimi byla tečka), slovo „ulice“ vynechat.
+export const dataWords = (s, sk) => {
+  const all = words(fold(s).replace(/([a-z]+)\./g, (m, w) => expand(w, sk) + ' ')).map((w) => alias(w, sk));
+  const rest = all.filter((w) => !STREET.has(w));
+  return rest.length ? rest : all;
+};
+
+export function parseQuery(input, sk) {
   let q = fold(input).slice(0, 200);
   let zip = null;
   let district = null;
@@ -28,11 +36,12 @@ export function parseQuery(input) {
   q = q.replace(/\bc(?:islo)?\.?\s*(?:p(?:opisne)?|(ev)(?:idencni)?)\b\.?/g, (m, ev) => {
     if (ev) evidence = true; return ' ';
   });
-  q = q.replace(/\b(ulice|ul)\b\.?/g, ' ');
-  q = q.replace(/([a-z]+)\./g, (m, w) => (EXPAND[w] ?? w) + ' ');
+  q = q.replace(/\b(?:s\.?\s?c|c\.?\s?d|c)\.?\s*(?=\d)/g, ' '); // s. č., č. d., č.
+  q = q.replace(/\b(ulice|ulica|ul)\b\.?/g, ' ');
+  q = q.replace(/([a-z]+)\./g, (m, w) => expand(w, sk) + ' ');
   q = q.replace(/(\d)\s*\/\s*(\d)/g, '$1/$2').replace(/(\d)\s+([a-z])(?=\s*(,|$))/g, '$1$2');
   const tokens = q.match(/\d+[a-z]?(?:\/\d+[a-z]?)?|[a-z][a-z0-9]*/g) ?? [];
-  return { tokens: tokens.slice(0, 12).map((t) => ALIAS[t] ?? t), zip, district, evidence };
+  return { tokens: tokens.slice(0, 12).map((t) => alias(t, sk)), zip, district, evidence };
 }
 
 export function parseNumber(t) {

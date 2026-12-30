@@ -9,9 +9,9 @@
   "scripts": {
     "start": "node src/server.js",
     "import": "node src/import.js",
-    "sandbox": "node src/import.js test/data --out data/adresy.db --min 0 && SANDBOX=1 node src/server.js",
-    "check": "node src/check.js",
-    "sample": "node src/import.js test/data --out data/adresy.db --min 0",
+    "sample": "node src/import.js cz test/data/cz --min 0 && node src/import.js sk test/data/sk --min 0",
+    "sandbox": "npm run sample && SANDBOX=1 node src/server.js",
+    "check": "node src/check.js data/cz.db && node src/check.js data/sk.db",
     "test": "node --test"
   },
   "dependencies": {

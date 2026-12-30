@@ -6,10 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Engine } from '../src/engine.js';
 let e;
+let sk;
 before(() => {
   const db = join(mkdtempSync(join(tmpdir(), 't-')), 'a.db');
-  execFileSync('node', ['src/import.js', 'test/data', '--out', db, '--min', '0']);
+  execFileSync('node', ['src/import.js', 'cz', 'test/data/cz', '--out', db, '--min', '0']);
   e = new Engine(db);
+  execFileSync('node', ['src/import.js', 'sk', 'test/data/sk', '--out', db + '2', '--min', '0']);
+  sk = new Engine(db + '2');
 });
 const first = (q, o) => e.suggest(q, o)[0]?.label;
 for (const [q, want, o] of [
@@ -46,4 +49,24 @@ for (const [i, status, label, changes] of [
 test('město', () => {
   assert.deepEqual(e.suggestCity('jes')[0], { city: 'Jeseník', zip: '790 01' });
   assert.equal(e.suggestCity('7906').length, 2);
+});
+
+for (const [q, want] of [
+  ['banska 2 badin', 'Banská 150/2, 976 32 Badín'], ['jovsa 160', 'Jovsa 160, 072 32 Jovsa'], ['jovsa s.č. 161', 'Jovsa 161, 072 32 Jovsa'],
+  ['obchodna 36a', 'Obchodná ulica 500/36A, 811 06 Bratislava'], ['Obchodná ul. 36/A', undefined], ['hlavna 5 kosice', 'Hlavná 12/5, 040 01 Košice'],
+  ['hlavna 5 bratislava', 'Hlavná 77/5, 821 05 Bratislava'], ['hlavne nam. 1', 'Hlavné námestie 1/1, 811 01 Bratislava'],
+  ['kpt nalepku 7', 'Ul. Kpt. Nálepku 90/7, 080 05 Prešov'], ['namestie snp 3', 'Nám. SNP 91/3, 080 01 Prešov'],
+]) test(`SK našeptání: ${q}`, () => { if (want) assert.equal(sk.suggest(q)[0]?.label, want); else sk.suggest(q); });
+for (const [i, status, label] of [
+  [['Banská 2', 'Badín', '97632'], 'valid', 'Banská 150/2, 976 32 Badín'], [['Jovsa 160', 'Jovsa', '072 32'], 'valid', 'Jovsa 160, 072 32 Jovsa'],
+  [['160', 'Jovsa', '07232'], 'valid', 'Jovsa 160, 072 32 Jovsa'], [['Obchodná 500/36A', 'Bratislava', '81106'], 'valid', 'Obchodná ulica 500/36A, 811 06 Bratislava'],
+  [['Obchodná 36A', 'Bratislava - Staré Mesto', '81106'], 'valid', 'Obchodná ulica 500/36A, 811 06 Bratislava'],
+  [['Obchodna 36A', 'Bratislava', '81101'], 'corrected', 'Obchodná ulica 500/36A, 811 06 Bratislava'], [['Banská 99', 'Badín', '97632'], 'unknown_number'],
+]) test(`SK ověření: ${i.join(', ')}`, () => {
+  const r = sk.validate({ street: i[0], city: i[1], zip: i[2] });
+  assert.equal(r.status, status, JSON.stringify(r)); if (label) assert.equal(r.address.label, label);
+});
+test('SK identifikátor a město', () => {
+  assert.equal(sk.validate({ street: 'Banská 2', city: 'Badín', zip: '97632' }).address.code, 6808021924);
+  assert.equal(sk.suggestCity('brat')[0].city, 'Bratislava');
 });

@@ -4,8 +4,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY src ./src
-# Stáhne aktuální adresy z ČÚZK. Když selže nebo jich je podezřele málo, sestavení spadne a dál běží stará verze.
-RUN node src/import.js --out data/adresy.db && node src/check.js data/adresy.db
+# Stáhne aktuální české a slovenské adresy. Když selže nebo jich je podezřele málo, sestavení spadne a dál běží stará verze.
+RUN node src/import.js cz && node src/check.js data/cz.db
+RUN node src/import.js sk && node src/check.js data/sk.db
 
 FROM node:22-slim
 WORKDIR /app

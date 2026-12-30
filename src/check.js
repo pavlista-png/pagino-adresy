@@ -1,6 +1,6 @@
 // Kontrola databáze před nasazením: náhodné adresy se musí samy najít.
 import { Engine } from './engine.js';
-const e = new Engine(process.argv[2] ?? 'data/adresy.db');
+const e = new Engine(process.argv[2] ?? 'data/cz.db');
 const N = 1000;
 const count = {};
 let slow = 0;

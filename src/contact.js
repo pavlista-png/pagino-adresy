@@ -86,12 +86,17 @@ export async function checkEmail(input, dns) {
 
 // ---------- Telefon ----------
 const USABLE = new Set(['MOBILE', 'FIXED_LINE', 'FIXED_LINE_OR_MOBILE', 'VOIP', 'PERSONAL_NUMBER']);
-const COUNTRY = { cz: 'CZ', cze: 'CZ', cesko: 'CZ', 'ceska republika': 'CZ', sk: 'SK', svk: 'SK', slovensko: 'SK', 'slovenska republika': 'SK' };
+export const COUNTRY = { cz: 'CZ', cze: 'CZ', cesko: 'CZ', 'ceska republika': 'CZ', sk: 'SK', svk: 'SK', slovensko: 'SK', 'slovenska republika': 'SK' };
+
+// Česko, CZ, CZE… → CZ; prázdné = CZ; neznámý název = null → u telefonu se počítá s Českem
+export function countryCode(c) {
+  const s = strip(String(c ?? '')).toLowerCase().trim();
+  return COUNTRY[s] ?? (/^[a-z]{2}$/.test(s) ? s.toUpperCase() : s ? null : 'CZ');
+}
 
 export function checkPhone(input, country) {
   const raw = String(input ?? '').trim();
-  const cIn = strip(String(country ?? '')).toLowerCase().trim();
-  const home = COUNTRY[cIn] ?? (/^[a-z]{2}$/.test(cIn) ? cIn.toUpperCase() : 'CZ');
+  const home = countryCode(country) ?? 'CZ';
   const none = { phone: null, formatted: null, country: null, mobile: false, suggestion: null };
   if (!raw) return { status: 'invalid', ...none, reason: 'empty' };
   if (/[a-z]/i.test(strip(raw).replace(/^(tel|mobil|mob)\b[.:]?/i, ''))) return { status: 'invalid', ...none, reason: 'format' };

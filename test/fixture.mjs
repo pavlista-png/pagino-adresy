@@ -22,4 +22,15 @@ const enc = new Map(); const dec = new TextDecoder('windows-1250');
 for (let i = 0; i < 256; i++) enc.set(dec.decode(Uint8Array.of(i)), i);
 const lines = rows.map(([o, m, c, u, t, cd, co, zn, z], i) => [9000001 + i, code('o' + o), o, '', '', m && code(m), m,
   code(o + c), c, u && code(o + u), u, t ? 'č.ev.' : 'č.p.', cd, co, zn, z, '', '', '2011-07-01T00:00:00'].join(';'));
-writeFileSync(new URL('./data/vzorek.csv', import.meta.url), Buffer.from([...[H, ...lines, ''].join('\r\n')].map((ch) => enc.get(ch))));
+writeFileSync(new URL('./data/cz/vzorek.csv', import.meta.url), Buffer.from([...[H, ...lines, ''].join('\r\n')].map((ch) => enc.get(ch))));
+
+// Slovensko: UTF-8, tvar souboru z data.slovensko.sk
+const SK = [
+  ['Banská Bystrica', 'Badín', '', 'Banská', 150, '2', '97632'], ['Banská Bystrica', 'Badín', '', 'Banská', 151, '4', '97632'],
+  ['Michalovce', 'Jovsa', '', '', 160, '', '07232'], ['Michalovce', 'Jovsa', '', '', 161, '', '07232'],
+  ['Bratislava I', 'Bratislava-Staré Mesto', '', 'Hlavné námestie', 1, '1', '81101'], ['Bratislava I', 'Bratislava-Staré Mesto', '', 'Obchodná ulica', 500, '36A', '81106'],
+  ['Bratislava II', 'Bratislava-Ružinov', '', 'Hlavná', 77, '5', '82105'], ['Košice I', 'Košice-Staré Mesto', '', 'Hlavná', 12, '5', '04001'],
+  ['Prešov', 'Prešov', 'Solivar', 'Ul. Kpt. Nálepku', 90, '7', '08005'], ['Prešov', 'Prešov', 'Prešov', 'Nám. SNP', 91, '3', '08001'],
+];
+writeFileSync(new URL('./data/sk/vzorek.csv', import.meta.url), '\ufeffIDENTIFIKATOR;KRAJ;OKRES;OBEC;CAST_OBCE;ULICA;SUPISNE_CISLO;ORIENTACNE_CISLO_CELE;PSC;ADRBOD_X;ADRBOD_Y\r\n'
+  + SK.map(([o, m, c, u, s, n, z], i) => [6808021924 + i, 'Kraj', o, m, c, u, s, n, z, '', ''].join(';')).join('\r\n'));
