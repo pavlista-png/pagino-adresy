@@ -37,6 +37,6 @@ test('HTTP rozhraní', async () => {
   // Limit platí pro zákazníka, ne pro celý server pagino.cz
   assert.equal((await post('/city', { q: 'jes' }, { 'X-Api-Key': 'tajny-klic', 'X-Client-IP': '203.0.113.9' })).status, 200);
   const h = await (await fetch(U + '/health')).json();
-  assert.equal(h.CZ.rows, 19); assert.equal(h.SK.rows, 12);
+  assert.equal(h.CZ.rows, 19); assert.equal(h.SK.rows, 13);
   assert.ok(!/Slezsk|Bansk|tajny/.test(log), 'adresa ani klíč nesmí být v logu');
 });

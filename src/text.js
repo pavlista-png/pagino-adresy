@@ -32,7 +32,7 @@ export function parseQuery(input, sk, isZip = () => true) {
     if (!isZip(a + b)) return m;
     zip = a + b; return ' , ';
   });
-  q = q.replace(/\bpraha\s*[- ]?\s*(\d{1,2})\b(?!\s*[/.])/, (m, d) => {
+  if (!sk) q = q.replace(/\bpraha\s*[- ]?\s*(\d{1,2})\b(?!\s*[/.])/, (m, d) => {
     if (+d < 1 || +d > 22) return m;
     district = 'praha ' + +d; return ' praha , ';
   });

@@ -31,7 +31,7 @@ const SK = [
   ['Bratislava I', 'Bratislava-Staré Mesto', '', 'Hlavné námestie', 1, '1', '81101'], ['Bratislava I', 'Bratislava-Staré Mesto', '', 'Obchodná ulica', 500, '36A', '81106'],
   ['Bratislava II', 'Bratislava-Ružinov', '', 'Hlavná', 77, '5', '82105'], ['Košice I', 'Košice-Staré Mesto', '', 'Hlavná', 12, '5', '04001'],
   ['Prešov', 'Prešov', 'Solivar', 'Ul. Kpt. Nálepku', 90, '7', '08005'], ['Prešov', 'Prešov', 'Prešov', 'Nám. SNP', 91, '3', '08001'],
-  ['Bratislava III', 'Bratislava-Nové Mesto', '', '', 10620, '', '83104'], ['Michalovce', 'Jovsa', '', '', 97632, '', '07232'],
+  ['Bratislava III', 'Bratislava-Nové Mesto', '', '', 10620, '', '83104'], ['Michalovce', 'Jovsa', '', '', 97632, '', '07232'], ['Lučenec', 'Praha', '', '', 4, '', '98511'],
 ];
 writeFileSync(new URL('./data/sk/vzorek.csv', import.meta.url), '\ufeffIDENTIFIKATOR;KRAJ;OKRES;OBEC;CAST_OBCE;ULICA;SUPISNE_CISLO;ORIENTACNE_CISLO_CELE;PSC;ADRBOD_X;ADRBOD_Y\r\n'
   + SK.map(([o, m, c, u, s, n, z], i) => [i === 1 ? '432057A' : 6808021924 + i, 'Kraj', o, m, c, u, s, n, z, '', ''].join(';')).join('\r\n'));
