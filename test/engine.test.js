@@ -55,7 +55,7 @@ for (const [q, want] of [
   ['banska 2 badin', 'Banská 150/2, 976 32 Badín'], ['jovsa 160', 'Jovsa 160, 072 32 Jovsa'], ['jovsa s.č. 161', 'Jovsa 161, 072 32 Jovsa'],
   ['obchodna 36a', 'Obchodná ulica 500/36A, 811 06 Bratislava'], ['Obchodná ul. 36/A', undefined], ['hlavna 5 kosice', 'Hlavná 12/5, 040 01 Košice'],
   ['hlavna 5 bratislava', 'Hlavná 77/5, 821 05 Bratislava'], ['hlavne nam. 1', 'Hlavné námestie 1/1, 811 01 Bratislava'],
-  ['kpt nalepku 7', 'Ul. Kpt. Nálepku 90/7, 080 05 Prešov'], ['namestie snp 3', 'Nám. SNP 91/3, 080 01 Prešov'],
+  ['kpt nalepku 7', 'Ul. Kpt. Nálepku 90/7, 080 05 Prešov'], ['nove mesto 10620', 'Nové Mesto 10620, 831 04 Bratislava'], ['jovsa 97632', 'Jovsa 97632, 072 32 Jovsa'], ['namestie snp 3', 'Nám. SNP 91/3, 080 01 Prešov'],
 ]) test(`SK našeptání: ${q}`, () => { if (want) assert.equal(sk.suggest(q)[0]?.label, want); else sk.suggest(q); });
 for (const [i, status, label] of [
   [['Banská 2', 'Badín', '97632'], 'valid', 'Banská 150/2, 976 32 Badín'], [['Jovsa 160', 'Jovsa', '072 32'], 'valid', 'Jovsa 160, 072 32 Jovsa'],
@@ -68,5 +68,6 @@ for (const [i, status, label] of [
 });
 test('SK identifikátor a město', () => {
   assert.equal(sk.validate({ street: 'Banská 2', city: 'Badín', zip: '97632' }).address.code, 6808021924);
+  assert.equal(sk.validate({ street: 'Banská 4', city: 'Badín', zip: '97632' }).address.code, '432057A');
   assert.equal(sk.suggestCity('brat')[0].city, 'Bratislava');
 });

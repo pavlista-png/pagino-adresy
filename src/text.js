@@ -23,11 +23,15 @@ export const dataWords = (s, sk) => {
   return rest.length ? rest : all;
 };
 
-export function parseQuery(input, sk) {
+// isZip rozhodne, jestli pětimístné číslo je PSČ, nebo číslo domu (na Slovensku běžné).
+export function parseQuery(input, sk, isZip = () => true) {
   let q = fold(input).slice(0, 200);
   let zip = null;
   let district = null;
-  q = q.replace(/\b(\d{3})\s?(\d{2})\b(?!\s*\/)/, (m, a, b) => { zip = a + b; return ' , '; });
+  q = q.replace(/\b(\d{3})\s?(\d{2})\b(?!\s*\/)/, (m, a, b) => {
+    if (!isZip(a + b)) return m;
+    zip = a + b; return ' , ';
+  });
   q = q.replace(/\bpraha\s*[- ]?\s*(\d{1,2})\b(?!\s*[/.])/, (m, d) => {
     if (+d < 1 || +d > 22) return m;
     district = 'praha ' + +d; return ' praha , ';

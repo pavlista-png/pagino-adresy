@@ -1,6 +1,6 @@
 # pagino-adresy
 
-Našeptávání a ověřování českých adres (RÚIAN), kontrola e-mailů a telefonů pro pagino.cz.
+Našeptávání a ověřování českých a slovenských adres, kontrola e-mailů a telefonů pro pagino.cz.
 
 ```bash
 npm install

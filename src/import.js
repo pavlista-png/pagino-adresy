@@ -126,7 +126,7 @@ try {
       for (const k in ix) r[k] = (c[ix[k]] ?? '').trim();
       if (SK) r = normalizeSK(r);
       const psc = r.psc.replace(/\s/g, '');
-      if (!+r.adm || !+r.cd || !r.obec || !/^\d{5}$/.test(psc)) { bad++; continue; }
+      if (!r.adm || !+r.cd || !r.obec || !/^\d{5}$/.test(psc)) { bad++; continue; }
       // Místo = ulice v obci; tam, kde ulice nejsou, část obce.
       const key = r.ulice ? `${r.obecKod}|u${r.uliceKod}` : `${r.obecKod}|c${r.castKod}`;
       let p = places.get(key);
@@ -138,12 +138,14 @@ try {
       p.casti.add(r.cast); p.psc.add(psc); p.n++;
       if (r.momc) p.momc.add(r.momc);
       if (r.mop) p.mop.add(r.mop);
-      ins.run(p.id, +r.adm, /ev/i.test(r.typ) ? 1 : 0, +r.cd, +r.co || null,
+      ins.run(p.id, /^\d+$/.test(r.adm) ? +r.adm : r.adm, // na Slovensku i „432057A“
+        /ev/i.test(r.typ) ? 1 : 0, +r.cd, +r.co || null,
         r.zn.toLowerCase(), +psc, r.cast, r.mop);
       rows++;
     }
   }
   if (rows < min) throw new Error(`Jen ${rows} adres, čekám aspoň ${min}. Databázi neměním.`);
+  if (bad > rows * 0.01) throw new Error(`Přeskočeno ${bad} adres, to je moc. Nejspíš se změnil formát dat.`);
   const insP = db.prepare('INSERT INTO place VALUES(?,?,?,?,?,?,?,?,?)');
   const j = (s) => [...s].join('|');
   for (const p of places.values()) {

@@ -55,6 +55,8 @@ export class Engine {
       'SELECT p.obec_kod o, a.psc z, count(*) n FROM adr a JOIN place p ON p.id=a.place GROUP BY 1,2').iterate()) {
       this.obce.get(r.o).psc.set(r.z, r.n);
     }
+    this.zips = new Set([...this.obce.values()].flatMap((o) => [...o.psc.keys()].map((z) => String(z).padStart(5, '0'))));
+    this.isZip = (z) => this.zips.has(z);
     this.byPlace = this.db.prepare('SELECT * FROM adr WHERE place=?');
   }
 
@@ -168,7 +170,9 @@ export class Engine {
     const q = this.query(input, city, zip);
     let found = this.findPlaces(q);
     // Město/PSČ z formuláře může být špatně – radši nabídnout i bez něj.
-    if (!found.length && (city || zip)) found = this.findPlaces(parseQuery(input, this.sk));
+    if (!found.length && (city || zip)) found = this.findPlaces(parseQuery(input, this.sk, this.isZip));
+    // Pětimístné číslo, které vypadá jako PSČ, může být číslo domu.
+    if (!found.length && /\d{5}/.test(input)) found = this.findPlaces({ ...parseQuery(input, this.sk, () => false), cityKey: q.cityKey });
     const out = [];
     const streets = [];
     for (const { p, score, rest } of found) {
@@ -176,9 +180,9 @@ export class Engine {
       if (!n) { streets.push(this.placeItem(p, score)); continue; }
       const hits = [];
       for (const a of this.byPlace.all(p.id)) {
-        if (q.zip && +q.zip !== a.psc) continue;
+        if (q.zip && +q.zip !== a.psc && p.psc.includes(q.zip)) continue;
         const m = this.numberMatch(a, n, q.evidence);
-        if (m) hits.push([score + m * 0.4, a]);
+        if (m) hits.push([score + m * 0.4 + (n.slash || a.co !== n.n ? 0 : 0.1), a]); // lidé píšou spíš orientační číslo
       }
       hits.sort((x, y) => y[0] - x[0] || (x[1].co ?? x[1].cd) - (y[1].co ?? y[1].cd) || x[1].cd - y[1].cd);
       for (const [s, a] of hits.slice(0, limit)) out.push({ s, ...this.address(p, a) });
@@ -213,9 +217,9 @@ export class Engine {
   }
 
   query(street, city, zip) {
-    const a = parseQuery(street, this.sk);
-    const b = parseQuery(city ?? '', this.sk);
     const z = String(zip ?? '').replace(/\D/g, '');
+    const a = parseQuery(street, this.sk, z.length === 5 ? () => false : this.isZip);
+    const b = parseQuery(city ?? '', this.sk);
     return { cityKey: b.tokens.filter((t) => /^[a-z]/.test(t)).join(' '), tokens: [...a.tokens, ...b.tokens.filter((t) => /^[a-z]/.test(t))],
       zip: z.length === 5 ? z : a.zip ?? b.zip, district: a.district ?? b.district, evidence: a.evidence };
   }
@@ -223,11 +227,11 @@ export class Engine {
   // valid | corrected | ambiguous | unknown_number | missing_number | not_found
   validate({ street, city, zip }) {
     const base = this.query(street, city, zip);
-    const own = parseQuery(street, this.sk).tokens;
+    const own = parseQuery(street, this.sk, base.zip ? () => false : this.isZip).tokens;
     if (!own.some((t) => /^[a-z]/.test(t)) && own.length) base.tokens = [...own, ...base.tokens.slice(own.length)];
     const attempts = [base, { ...base, zip: null }, { ...base, zip: null, district: null }];
     // Poslední pokus: město nesedí, ale PSČ ano.
-    if (base.zip && city) attempts.push({ ...parseQuery(street, this.sk), zip: base.zip });
+    if (base.zip && city) attempts.push({ ...parseQuery(street, this.sk, () => false), zip: base.zip });
     let near = [];
     let missing = false;
     for (const q of attempts) {

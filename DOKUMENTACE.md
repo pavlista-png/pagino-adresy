@@ -1,6 +1,6 @@
 # Adresy: kontrola adres, e-mailů a telefonů
 
-Vlastní náhrada Foxentry pro pagino.cz. Našeptává adresy v košíku, ověřuje je proti státnímu registru RÚIAN a nabízí opravu překlepů. Kontroluje také e-mail a telefon. Adresy umí jen české, telefony i zahraniční.
+Vlastní náhrada Foxentry pro pagino.cz. Našeptává adresy v košíku, ověřuje je proti státním registrům (RÚIAN v Česku, Register adries na Slovensku) a nabízí opravu překlepů. Kontroluje také e-mail a telefon. Adresy umí české a slovenské, telefony i z jiných zemí.
 
 ## 1. Stav
 
@@ -12,7 +12,7 @@ Vlastní náhrada Foxentry pro pagino.cz. Našeptává adresy v košíku, ověř
 | Import dat z ČÚZK | ověřený na skutečném souboru; automatické stažení **zatím nevyzkoušené** |
 | Nasazení a měsíční obnova (`deploy.sh`) | napsané a projeté nanečisto, **v Google Cloudu zatím nespuštěné** |
 | Skutečný košík na pagino.cz | **zatím nevyzkoušený** |
-| Slovenské adresy | nejsou |
+| Slovenské adresy | hotové |
 
 ### Přesnost na skutečných datech
 
@@ -31,14 +31,16 @@ Mezera uprostřed slova a překlep ve třípísmenném slově (`nmá.`) se nenaj
 ## 2. Jak to funguje
 
 ```
-Košík (prohlížeč) ──POST /suggest, /validate, /email…──► Služba adres ◄── měsíčně CSV z ČÚZK
-      │ objednávka                                          ▲
-      ▼                                                     │ POST /validate (volitelné)
-    Golem ──────────────────────────────────────────────────┘
+Košík (prohlížeč) ──► pagino.cz/adresy/… (proxy.php, přidá klíč) ──► Služba adres ◄── ČÚZK, data.slovensko.sk
+      │ objednávka                                                       ▲
+      ▼                                                                  │ POST /validate s klíčem (volitelné)
+    Golem ───────────────────────────────────────────────────────────────┘
 ```
 
+- **Služba je zamčená.** Bez klíče v hlavičce `X-Api-Key` nic nevrátí. Klíč zná jen server pagino.cz, v prohlížeči zákazníka se neobjeví.
+- **Skript do košíku** leží přímo na pagino.cz, ze služby se do stránky žádný kód nenačítá.
 - **Služba** je program v Node.js 22 s jedinou knihovnou (`libphonenumber-js` pro telefony). Do databáze Golemu nesahá.
-- **Databáze** je jeden soubor SQLite, který vzniká při sestavení a za provozu se nemění.
+- **Databáze** jsou dva soubory SQLite (`cz.db`, `sk.db`), které vznikají při sestavení a za provozu se nemění.
 - **Ulice a obce** drží služba v paměti, čísla domů čte ze souboru.
 - **Výpadek** nesmí zastavit objednávku. Skript čeká na odpověď nejvýš 3 sekundy a formulář pak funguje jako obyčejný.
 
@@ -69,7 +71,7 @@ Otevřete http://localhost:8080/demo. Sandbox běží na 19 zkušebních adresá
 | `thamova`, pak `137` | po výběru ulice pokračuje číslem |
 | `Slezksá 1304/1a`, `Jeseník`, `79002` | nabídne opravu ulice i PSČ |
 | `Slezská 999`, `Jeseník`, `79001` | upozorní na neznámé číslo |
-| země Slovensko | adresy nenašeptává |
+| země Slovensko, `banska 2` | nabídne Banská 150/2, Badín |
 | e-mail `jan@gmial.com` | nabídne `jan@gmail.com` |
 | telefon `0905 123 456` | nabídne slovenské číslo +421 |
 
@@ -78,12 +80,13 @@ Kódy a většina čísel ve vzorku jsou smyšlené.
 ### S plnými daty
 
 ```bash
-npm run import                 # stáhne poslední export z ČÚZK
-npm run check                  # ověří 1 000 náhodných adres
+node src/import.js cz          # stáhne poslední export z ČÚZK
+node src/import.js sk          # stáhne poslední Register adries
+npm run check                  # ověří 1 000 náhodných adres z každé země
 SANDBOX=1 npm start            # http://localhost:8080/demo
 ```
 
-Automatické stažení potřebuje program `unzip`. Ručně stažený soubor se načte takto: `npm run import -- cesta/k/souboru.zip`.
+Automatické stažení potřebuje program `unzip`. Ručně stažený soubor se načte takto: `node src/import.js cz cesta/k/souboru.zip`.
 
 Ve Windows použijte WSL nebo Google Cloud Shell. Sandbox na vzorku jde v PowerShellu spustit i bez nich:
 
@@ -107,58 +110,66 @@ Projekt musí mít zapnutou fakturaci. Doporučujeme samostatný projekt, např�
 
 1. zapne služby Google Cloud a založí úložiště a dva účty: `adresy-obnova` smí jen sestavovat a nasazovat, `adresy-web` nemá žádná oprávnění,
 2. nahraje kód do soukromého úložiště,
-3. stáhne data z ČÚZK, zkontroluje je a sestaví službu,
+3. vytvoří náhodný klíč v Secret Manageru, stáhne česká a slovenská data, zkontroluje je a sestaví službu,
 4. nasadí ji,
 5. nastaví měsíční obnovu.
 
-Služba je veřejně dostupná, protože ji volá prohlížeč zákazníka.
+Adresa služby je na internetu dosažitelná, ale bez klíče vrací chybu `401`. Sandbox a ostrá služba mají každý svůj klíč: `adresy-sandbox-klic` a `adresy-klic`.
 
-**Pojistky:** sestavení skončí chybou a dál běží předchozí verze, když je v datech méně než 2,5 milionu adres, nebo se při kontrole nenajde víc než 5 % náhodných adres.
+Odkaz do sandboxu obsahuje klíč za znakem `#`. Neposílejte ho veřejně.
+
+**Výměna klíče:** přidat novou verzi v Secret Manageru, znovu spustit `./deploy.sh` a změnit ho na serveru pagino.cz.
+
+**Pojistky:** sestavení skončí chybou a dál běží předchozí verze, když je v datech méně než 2,5 milionu českých nebo 1,4 milionu slovenských adres, nebo se při kontrole nenajde víc než 5 % náhodných adres.
 
 **Paměť:** nastaven je 1 GB, se skutečnými daty služba v testu zabrala nejvýš 380 MB.
 
-**Studený start:** po delší nečinnosti trvá první dotaz několik sekund a našeptání se nemusí stihnout. Pro ostrý provoz lze držet jednu instanci stále zapnutou: `MIN=1 ./deploy.sh prod`. To už se ale průběžně platí.
+**Studený start:** po delší nečinnosti trvá první dotaz několik sekund a našeptání se nemusí stihnout.
 
-**Vlastní adresa:** `adresy.pagino.cz` se přiřazuje v nastavení Cloud Run nebo přes load balancer a záznamem v DNS.
+**Listopad a prosinec:** ostrá služba je v těchto měsících stále zapnutá, takže první dotaz nečeká. Zapne ji 1. listopadu a vypne 1. ledna stejná automatika, která stahuje adresy. Nic se nenastavuje ručně.
 
 ### Nastavení
 
 | Proměnná | Výchozí | Význam |
 |---|---|---|
 | `PORT` | 8080 | port |
-| `DB` | `data/adresy.db` | soubor s databází |
-| `ALLOWED_ORIGINS` | pagino.cz s www i bez | weby, které smí službu volat z prohlížeče; `*` = všechny |
-| `RATE_LIMIT` | 300 | dotazů za minutu z jedné IP na jednu instanci |
+| `DATA` | `data` | složka s databázemi `cz.db` a `sk.db` |
+| `API_KEY` | prázdný | klíč; na Cloud Run se bez něj služba nespustí |
+| `RATE_LIMIT` | 300 | dotazů za minutu na jednoho zákazníka a instanci |
 | `SANDBOX` | vypnuto | `1` zapne stránku `/demo` |
-
-`ALLOWED_ORIGINS` omezuje jen prohlížeče. Volání ze serveru nezastaví, tomu brání pouze limit dotazů.
 
 ## 5. Vložení do košíku
 
-Skript vložte přímo do šablony, ne přes Google Tag Manager. Tam by se bez souhlasu s cookies nemusel spustit.
+**1. Prostředník na serveru.** Soubor `integrace/proxy.php` nasaďte tak, aby obsluhoval `POST /adresy/suggest`, `/adresy/city`, `/adresy/validate`, `/adresy/email` a `/adresy/phone`. Nastavte mu proměnné prostředí `ADRESY_URL` (adresa služby) a `ADRESY_KLIC` (klíč). Klíč nepatří do Gitu ani do šablony. Pokud je před webem CDN, je nutné v souboru dosadit skutečnou IP zákazníka, jinak budou mít všichni společný limit.
+
+Když web neběží na PHP, stačí stejné chování přepsat: povolit jen těchto pět cest, omezit tělo na 4 000 znaků, přidat `X-Api-Key` a `X-Client-IP`, čekat nejvýš 3 sekundy.
+
+**2. Skript.** Soubor `public/adresy.js` zkopírujte na pagino.cz a vložte ho přímo do šablony, ne přes Google Tag Manager. Tam by se bez souhlasu s cookies nemusel spustit.
 
 ```html
-<script src="https://ADRESA-SLUZBY/adresy.js"></script>
+<script src="/js/adresy.js" data-api="/adresy"></script>
 <script>
   Adresy.attach({
     street: '#ulice', city: '#mesto', zip: '#psc', country: '#zeme',
     onResult: (r) => {
-      document.querySelector('#ruian').value = r.address?.ruian ?? '';
+      document.querySelector('#adresa_kod').value = r.address?.code ?? '';
       document.querySelector('#adresa_stav').value = r.status;
     },
   });
 </script>
 ```
 
-Selektory jsou příklady, je potřeba dosadit skutečné. Skrytá pole `#ruian` a `#adresa_stav` jsou nepovinná.
+Selektory jsou příklady, je potřeba dosadit skutečné. Skrytá pole `#adresa_kod` a `#adresa_stav` jsou nepovinná.
 
 | Volba | Povinná | Význam |
 |---|---|---|
 | `street`, `city`, `zip` | ano | pole formuláře (selektor nebo prvek) |
-| `country` | ne | pole země; mimo Česko se skript vypne. Rozumí hodnotám `CZ`, `CZE`, `Česko`, `Česká republika` |
+| `country` | ne | pole země; rozumí `CZ`, `CZE`, `Česko`, `Česká republika`, `SK`, `SVK`, `Slovensko`, `Slovenská republika`; u jiných zemí se adresy nekontrolují |
+| `defaultCountry` | ne | `CZ` nebo `SK`, když formulář pole země nemá |
 | `message` | ne | prvek, do kterého se vypíše upozornění; jinak je pod PSČ |
 | `onResult` | ne | funkce, která dostane výsledek kontroly |
 
+- **pagino.sk:** když má stránka `<html lang="sk">`, jsou texty slovensky a bez pole země se hledá na Slovensku. Jazyk jde vynutit přes `data-lang="sk"` u skriptu.
 - **Více adres:** pro fakturační a doručovací adresu zavolejte `attach` dvakrát.
 - **Dynamický košík:** `attach` volejte, až když jsou pole na stránce. Opakované volání nevadí.
 - **Vzhled:** upravuje se v CSS přes třídy `.adr-list` a `.adr-msg`.
@@ -179,23 +190,23 @@ Kontrola proběhne po opuštění pole. Pod polem se ukáže upozornění a př�
 
 ## 6. API
 
-Všechny dotazy jsou `POST` s tělem JSON. Adresy záměrně nejdou v URL, aby se nezapsaly do protokolu hostingu.
+Všechny dotazy jsou `POST` s tělem JSON a hlavičkou `X-Api-Key`. U adres se posílá `country` (`CZ` nebo `SK`), bez něj se počítá s Českem. Adresy záměrně nejdou v URL, aby se nezapsaly do protokolu hostingu.
 
 ### `POST /suggest`: našeptání adresy
 
 ```json
-{ "q": "slezska 13", "city": "Jeseník", "zip": "", "limit": 8 }
+{ "q": "slezska 13", "city": "Jeseník", "zip": "", "country": "CZ", "limit": 8 }
 ```
 
 ```json
 { "items": [ {
   "type": "address", "label": "Slezská 160/13, 790 01 Jeseník",
   "street": "Slezská 160/13", "streetName": "Slezská", "number": "160/13",
-  "evidence": false, "part": "Jeseník", "city": "Jeseník", "zip": "790 01", "ruian": 9000002
+  "evidence": false, "part": "Jeseník", "city": "Jeseník", "zip": "790 01", "country": "CZ", "code": 9000002
 } ] }
 ```
 
-Povinné je jen `q`. Bez čísla domu se vrací položky `"type": "street"`, které mají jen `label`, `street`, `city` a `zip`. PSČ je u nich `null`, když jich ulice má víc.
+`code` je kód adresního místa RÚIAN, na Slovensku identifikátor adresy. Povinné je jen `q`. Bez čísla domu se vrací položky `"type": "street"`, které mají jen `label`, `street`, `city` a `zip`. PSČ je u nich `null`, když jich ulice má víc.
 
 ### `POST /city`: našeptání města nebo PSČ
 
@@ -221,6 +232,7 @@ Vrací `status`, `address`, `changes` a `suggestions`.
 | `unknown_number` | ulice existuje, číslo ne | upozornit |
 | `missing_number` | chybí číslo domu | upozornit |
 | `not_found` | nenalezeno | upozornit, neblokovat |
+| `unsupported_country` | jiná země než Česko a Slovensko | nic neukazovat |
 
 Rozdíl jen v diakritice, velikosti písmen nebo doplnění čísla (`13` → `160/13`) se nepočítá jako oprava. Skript ve formuláři navíc hlásí stav `unavailable`, když služba neodpoví.
 
@@ -264,23 +276,23 @@ Seznam známých domén a častých překlepů je v `src/contact.js` (`KNOWN`, `
 
 ### `GET /health`
 
-Vrací počet adres (`rows`), datum exportu (`data`), jeho stáří ve dnech (`ageDays`) a čas sestavení (`created`). `stale: true` znamená data starší než 70 dní, tedy že automatická obnova nejspíš neběží.
+Funguje bez klíče. Pro `CZ` i `SK` vrací počet adres (`rows`), datum dat (`data`), jejich stáří ve dnech (`ageDays`) a čas sestavení (`created`). `stale: true` znamená podezřele stará data: přes 70 dní u Česka, přes 300 u Slovenska.
 
 ### Chyby
 
-`400` neplatný JSON, `405` jiná metoda než POST, `413` moc dat, `429` překročený limit, `500` chyba služby.
+`400` neplatný JSON, `401` chybí klíč, `405` jiná metoda než POST, `413` moc dat, `429` překročený limit, `500` chyba služby.
 
 ## 7. Volání z Golemu (volitelné)
 
 Hodí se pro ručně zadané objednávky a jako druhá kontrola před předáním dopravci. Příklad v PHP:
 
 ```php
-function overAdresu(string $ulice, string $mesto, string $psc): ?array {
+function overAdresu(string $ulice, string $mesto, string $psc, string $zeme = 'CZ'): ?array {
     $ch = curl_init('https://ADRESA-SLUZBY/validate');
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode(['street' => $ulice, 'city' => $mesto, 'zip' => $psc]),
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode(['street' => $ulice, 'city' => $mesto, 'zip' => $psc, 'country' => $zeme]),
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Api-Key: ' . getenv('ADRESY_KLIC')],
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => 3,
     ]);
@@ -294,13 +306,16 @@ Adresu neopravujte bez potvrzení. Jiný stav než `valid` jen označte obsluze.
 
 ## 8. Aktualizace dat
 
-Obnova je automatická. ČÚZK vydává export jednou měsíčně k poslednímu dni měsíce. Cloud Scheduler 3. a 10. den v měsíci ve 3:17 spustí sestavení, které:
+Obnova je automatická. Cloud Scheduler 1., 3. a 10. den v měsíci ve 3:17 spustí sestavení, které:
 
-1. stáhne nejnovější export přímo z ČÚZK; když ještě není venku, vezme předchozí,
-2. data zkontroluje,
-3. vymění verzi sandboxu i ostré služby, pokud jsou nasazené.
+1. nastaví sezónní provoz (listopad a prosinec stále zapnuto),
+2. stáhne nejnovější česká data z ČÚZK; když ještě nejsou venku, vezme předchozí,
+3. v katalogu data.slovensko.sk najde aktuální slovenský soubor a stáhne ho,
+4. obě sady zkontroluje a vymění verzi sandboxu i ostré služby, pokud jsou nasazené.
 
-Druhý termín je záloha pro případ, že ČÚZK vydá data později nebo stahování selže. Běží to celé v Google Cloudu, nic se nestahuje ručně.
+ČÚZK vydává data měsíčně, Slovensko zhruba po čtvrtletích.
+
+Víc termínů je záloha pro případ, že data vyjdou později nebo stahování selže. Když selže kterákoli země, zůstane běžet předchozí verze celá. Běží to celé v Google Cloudu, nic se nestahuje ručně.
 
 - **Spustit hned:** `gcloud scheduler jobs run adresy-obnova --location=europe-west1`
 - **Zkontrolovat:** `/health`, položky `data` a `stale`
@@ -311,7 +326,7 @@ Druhý termín je záloha pro případ, že ČÚZK vydá data později nebo stah
 - Služba zadané adresy, e-maily ani telefony neukládá a nezapisuje. Hosting si ale ve svém protokolu vede IP adresy a časy dotazů.
 - U e-mailu se do DNS posílá jen doména za zavináčem.
 - Zpracování na Google Cloud uveďte v zásadách ochrany osobních údajů.
-- Data jsou pod licencí CC BY 4.0. Na web, třeba do obchodních podmínek, patří uvedení zdroje: „Adresy: ČÚZK, RÚIAN“.
+- Data jsou pod licencí CC BY 4.0. Na web, třeba do obchodních podmínek, patří uvedení zdroje: „Adresy: ČÚZK, RÚIAN“. Slovenský Register adries je pod licencí CC0, zdroj uvádět nemusíte.
 
 ## 10. Testy a řešení potíží
 
@@ -319,10 +334,10 @@ Druhý termín je záloha pro případ, že ČÚZK vydá data později nebo stah
 
 | Potíž | Příčina a řešení |
 |---|---|
-| Nic se nenašeptává, v konzoli je chyba CORS | web chybí v `ALLOWED_ORIGINS` |
+| Nic se nenašeptává, dotazy vrací 503 | služba neběží, nebo prostředník nemá správný `ADRESY_URL` či `ADRESY_KLIC` |
 | „pole formuláře nenalezena“ v konzoli | špatný selektor, nebo se `attach` zavolal dřív, než se pole načetla |
-| Našeptání chodí jen občas | studený start, nasadit s `MIN=1` |
-| Import hlásí „chybí sloupec“ | ČÚZK změnil formát, upravit `COLS` v `src/import.js` |
+| Našeptání chodí jen občas | studený start, mimo sezónu je to v pořádku, v listopadu a prosinci zkontrolovat `/health` a Cloud Scheduler |
+| Import hlásí „chybí sloupec“ | změnil se formát dat, upravit `COLS` v `src/import.js` |
 | Import hlásí málo adres | neúplné stažení, spustit znovu |
 | Existující adresa se nenajde | ověřit ji na vdp.cuzk.gov.cz; když tam je, doplnit ji jako test |
 
@@ -330,14 +345,16 @@ Druhý termín je záloha pro případ, že ČÚZK vydá data později nebo stah
 
 | Soubor | Účel |
 |---|---|
-| `src/import.js` | stažení a převod dat z ČÚZK |
+| `src/import.js` | stažení a převod českých a slovenských dat |
 | `src/text.js` | úprava textu, zkratky, překlepy |
 | `src/engine.js` | vyhledávání a ověřování adres |
 | `src/contact.js` | kontrola e-mailu a telefonu |
 | `src/server.js` | HTTP rozhraní |
 | `src/check.js` | kontrola databáze před nasazením |
 | `public/adresy.js` | skript do košíku |
-| `public/demo.html` | zkušební stránka |
+| `integrace/proxy.php` | prostředník na serveru pagino.cz |
+| `cloudbuild.json` | postup sestavení a měsíční obnovy |
+| `public/demo.html`, `demo.js` | zkušební stránka |
 | `deploy.sh`, `Dockerfile` | nasazení a měsíční obnova |
 | `test/` | testy a zkušební data |
 
